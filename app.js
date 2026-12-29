@@ -1,0 +1,154 @@
+const B=['Hospital','Hotel','Resort','Commercial','Residential','Apartment','Governmental','Office','Mall','Industrial','School / College'].map(x=>x);
+const PR=['HVAC','Elevators','Ducting','MEP','VRF','Chiller','Air Conditioners','EPF'];
+const TASK=['Visit','Meet','Call','Message','Send quotation','Send profile / catalogue','Follow up','Site survey','Collect BOQ'];
+const person=['person','Contact person'],phone=['phone','Contact no.','tel'],job=['designation','Profession / designation'],bt=['building','Building type',{list:B}],co=['company','Company name'],pj=['project','Project name'],site=['address','Site location'],off=['office','Company address'],pr=['product','Product',{list:PR}],fu=['follow','Next task date','date'],tk=['task','Next task',['',...TASK]],rm=['remarks','Remarks','area'];
+const TEAM=[''],LEAD=['lead','Lead / entered by',TEAM];
+const V=[['date','Visit date','date'],LEAD,person,phone,job,bt,co,pj,site,off,pr,['discussion','Discussion summary','area'],['samples','Samples / brochure'],['next','Next action'],tk,fu,rm];
+const Q=[LEAD,person,phone,pj,bt,pr,['capacity','Capacity'],['qdate','Quotation date'],['value','Estimated value'],['prob','Probability'],['status','Status',['Working on QTN','Quotation sent','Waiting for result','Need to follow up','Waiting for client response','Won','Lost',"Didn't quote"]],['tender','Expected tender'],tk,fu,rm];
+const P=[['task','Task',TASK],LEAD,['date','Planned date','date'],person,phone,co,pj,site,rm];
+const S={visit:[V,'Visit'],quote:[Q,'Quotation'],plan:[P,'Plan']};
+const get=(k,d)=>JSON.parse(localStorage.getItem(k))??d,put=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
+let db=get('visits',[]).map(r=>(r.building||=r.work,r)),cfg=get('cfg',{name:'Vivek',url:'',key:''}),busy=false,note='';
+function team(){TEAM.splice(0,99,'',...new Set([...(cfg.team||'Vivek, Saurav, Suagat').split(','),cfg.name].map(x=>x.trim()).filter(Boolean)))}
+team();let sel='';let back=()=>home();
+const nice=n=>n?n.trim().toLowerCase().replace(/^./,c=>c.toUpperCase()):'Not set';
+const $=s=>document.querySelector(s),m=$('#m');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const iso=d=>d.toLocaleDateString('en-CA'),today=()=>iso(new Date());
+const of=t=>db.filter(r=>!r.deleted&&(r.type||'visit')===t);
+const find=id=>db.find(r=>r.id===id);
+function status(){$('#st').textContent=(navigator.onLine?'Online':'Offline')+', '+db.filter(r=>r.dirty).length+' waiting to sync. '+note}
+let tt;function toast(t){const x=$('#toast');x.textContent=t;x.className='show';clearTimeout(tt);tt=setTimeout(()=>x.className='',1800)}
+document.querySelector('nav')?.addEventListener?.('click',e=>{if(e.target.tagName==='BUTTON')for(const b of e.currentTarget.children)b.classList.toggle('on',b===e.target)});
+function commit(r){setTimeout(()=>toast('Saved'),0);r.updated=Date.now();r.dirty=true;put('visits',db);status();sync()}
+const btn=(t,f)=>`<button class="b" onclick="${f}">${t}</button>`;
+function card(r,view){const t=r.type||'visit',due=isDue(r),id=esc(r.id);
+ const head=[r.project||r.company,r.address,r.phone].filter(Boolean).map(esc).join('<br>');
+ return `<div class="c${due?' due':''}"><b>${esc(r.person||r.company||r.project)}</b><br>${head}<br><small>${esc([r.lead,t==='plan'&&r.task,r.date||r.qdate,r.status,r.value].filter(Boolean).join(', '))}${r.follow?`<br>${esc(r.task||'Follow up')} on ${esc(r.follow)}${due?' (due)':''}`:''}</small><div class="a">${r.phone?`<a class="b" href="tel:${esc(r.phone)}">Call</a>`:''}${btn('Edit',`edit('${t}','${id}')`)}${r.phone?`<a class="b" href="https://wa.me/${wa(r.phone)}">WhatsApp</a>`:''}${t==='plan'?btn(r.done?'Not done':'Done',`done('${id}')`):btn('Follow-up',`follow('${id}')`)}${t==='visit'?btn('+ Quotation',`quoteFrom('${id}')`):''}${btn(r.deleted?'Restore':'Delete',`trash('${id}')`)}${view?btn('View details',`details('${id}')`):''}</div></div>`}
+
+const isDue=r=>r.type==='plan'?!r.done&&r.date<=today():!!r.follow&&r.follow<=today();
+const wa=p=>{const d=String(p).replace(/\D/g,'');return d.length===10?'977'+d:d};
+function done(id){const r=find(id);r.done=r.done?'':'yes';commit(r);home()}
+function quoteFrom(id){const v=find(id),r={type:'quote',lead:v.lead||cfg.name};for(const k of ['person','phone','project','building','product','company','address'])r[k]=v[k];edit('quote','',r)}
+const cards=a=>a.map(r=>card(r)).join('')||'<p>Nothing here yet.</p>';
+function home(){back=home;const due=db.filter(r=>!r.deleted&&isDue(r)),v=of('visit');
+ m.innerHTML=`<div class="s"><div><b>${v.length}</b>Visits</div><div><b>${of('quote').length}</b>Quotations</div><div><b>${due.length}</b>Due</div></div><p>${btn('+ Visit',"edit('visit')")}${btn('+ Quotation',"edit('quote')")}${btn('+ Plan',"edit('plan')")}</p><h3>Tasks due</h3>${cards(due)}<h3>Upcoming plans</h3>${cards(of('plan').filter(r=>!r.done&&r.date>today()).sort((a,b)=>a.date.localeCompare(b.date)).slice(0,5))}<h3>Recent visits</h3>${cards(v.sort((a,b)=>b.date.localeCompare(a.date)).slice(0,5))}`}
+function list(t){back=()=>list(t);m.innerHTML=`${btn('+ New',`edit('${t}')`)}${t==='visit'?btn('Plans',"list('plan')"):''}<input id="q" placeholder="Search anything"><label><input type="checkbox" id="x" style="width:auto"> Show Trash</label><div id="l"></div>`;
+ const draw=()=>{const s=$('#q').value.toLowerCase();$('#l').innerHTML=cards(db.filter(r=>(r.type||'visit')===t&&!!r.deleted===$('#x').checked&&Object.values(r).join(' ').toLowerCase().includes(s)).sort((a,b)=>(b.date||b.qdate||'').localeCompare(a.date||a.qdate||'')))};
+ $('#q').oninput=$('#x').onchange=draw;draw()}
+const low=x=>String(x||'').trim().toLowerCase();
+const ckey=r=>low(r.person||r.company)+'|'+low(r.project||r.company);
+const people=()=>db.filter(r=>!r.deleted&&r.type!=='plan');
+function customers(){back=customers;const g={},text={};people().forEach(r=>{const k=ckey(r);g[k]=r;text[k]=(text[k]||'')+' '+Object.values(r).join(' ').toLowerCase()});
+ m.innerHTML='<h3>Customers</h3><input id="q" placeholder="Search name, project, location, address, phone"><div id="l"></div>';
+ const draw=()=>{const q=$('#q').value.toLowerCase();$('#l').innerHTML=Object.keys(g).filter(k=>text[k].includes(q)).map(k=>g[k]).sort((a,b)=>low(a.person).localeCompare(low(b.person))).map(r=>card(r,true)).join('')||'<p>Nothing here yet.</p>'};
+ $('#q').oninput=draw;draw()}
+function details(id){const r=find(id),a=db.filter(x=>!x.deleted&&(ckey(x)===ckey(r)||(r.phone&&x.phone===r.phone)));
+ m.innerHTML=btn('Back','customers()')+a.map(x=>`<div class="c"><b>${S[x.type||'visit'][1]}</b>`+[...S[x.type||'visit'][0],['history','Follow-up history']].filter(([k])=>x[k]).map(([k,l])=>`<div style="white-space:pre-line;margin-top:6px"><small>${l}</small><br>${esc(x[k])}</div>`).join('')+`<div class="a">${btn('Edit',`edit('${x.type||'visit'}','${esc(x.id)}')`)}</div></div>`).join('');scrollTo(0,0)}
+let openY=0;const shut=()=>document.querySelectorAll?.('.c.open').forEach(c=>c.classList.remove('open'));
+addEventListener('click',e=>{if(e.target.closest('.a'))return;const c=e.target.closest('.c'),was=c&&c.classList.contains('open');shut();if(c&&!was){c.classList.add('open');openY=scrollY}});
+addEventListener('scroll',()=>{if(Math.abs(scrollY-openY)>40)shut()},{passive:true});
+function edit(t,id,seed){const r=find(id)||seed||{type:t,date:t==='quote'?'':today(),lead:cfg.name};
+ m.innerHTML=btn('Back','back()')+`<h3>${S[t][1]}</h3><form id="f">`+S[t][0].map(([k,l,y])=>`<label>${l}${y==='area'?`<textarea name="${k}">${esc(r[k])}</textarea>`:Array.isArray(y)?`<select name="${k}">${[...new Set([...y,r[k]||y[0]])].map(o=>`<option${o===r[k]?' selected':''}>${esc(o)}</option>`).join('')}</select>`:y&&y.list?`<input name="${k}" list="l_${k}" value="${esc(r[k])}"><datalist id="l_${k}">${y.list.map(o=>`<option value="${o}">`).join('')}</datalist>`:`<input name="${k}" type="${y||'text'}" value="${esc(r[k])}"${k==='date'?' required':''}>`}</label>`).join('')+'<button class="b">Save</button><button type="button" class="b" id="clr">Clear form</button>'+btn('Cancel','back()')+'</form>';
+ scrollTo(0,0);
+ const f=$('#f');
+ $('#clr').onclick=()=>{if(!confirm('Clear all fields?'))return;for(const i of f.elements)if(i.name&&i.name!=='date'&&i.name!=='lead')i.value=i.tagName==='SELECT'?i.options[0].value:''};
+ f.onchange=e=>{if(e.target.name!=='phone'||!e.target.value)return;const o=db.find(x=>x.phone===e.target.value&&x.id!==r.id&&!x.deleted);if(!o)return;
+  for(const k of ['person','designation','company','project','building','address','office']){const i=f.elements[k];if(i&&!i.value&&o[k])i.value=o[k]}};
+ f.onsubmit=e=>{e.preventDefault();Object.assign(r,Object.fromEntries(new FormData(e.target)));if(!r.id){r.id=crypto.randomUUID();db.push(r)}commit(r);list(t)}}
+function follow(id){const r=find(id);
+ m.innerHTML=btn('Back','back()')+`<h3>Follow-up: ${esc(r.person||r.company||r.project)}</h3><label>What was discussed<textarea id="n"></textarea></label><label>Next task<select id="tk">${TASK.map(x=>`<option>${x}</option>`).join('')}</select></label><label>Task date (leave empty if none)<input type="date" id="d"></label><button class="b save">Save</button>`;
+ m.querySelector('.save').onclick=()=>{r.history=[today()+': '+$('#n').value,r.history].filter(Boolean).join('\n');r.follow=$('#d').value;r.task=$('#tk').value;commit(r);home()}}
+function trash(id){const r=find(id);r.deleted=r.deleted?'':'yes';commit(r);home()}
+const cols={visit:['date','company','person','designation','phone','project','address','discussion','product','samples','next','follow'],quote:['lead','person','project','work','product','capacity','qdate','value','prob','status','tender','remarks']};
+function reports(){back=reports;setTimeout(()=>{const w=$('#who');if(w)w.onchange=()=>sel=w.value});m.innerHTML=`<h3>Print or share</h3><label>Person<select id="who"><option value="">Everyone</option>${TEAM.filter(Boolean).map(n=>`<option${n===sel?' selected':''}>${esc(n)}</option>`).join('')}</select></label><label>Date<input type="date" id="d" value="${today()}"></label>${btn('Print Daily Report',"daily($('#d').value)")}${btn('Share Daily Report PDF',"daily($('#d').value,1)")}<br>${btn('Print Recent Report','recent()')}${btn('Share Recent Report PDF','recent(1)')}<label>Month<input type="month" id="mo" value="${today().slice(0,7)}"></label>${btn('Print Monthly Beat Plan',"beat($('#mo').value)")}<h3>Performance</h3>${btn('Monthly summary','summary()')}`}
+const num=v=>/per/i.test(v||'')?0:Number((String(v||'').match(/\d[\d,]*(\.\d+)?/)||['0'])[0].replace(/,/g,''));
+const stage=r=>{const x=[r.status,r.tender].join(' ');return /\blost\b/i.test(x)?'Lost':/\bwon\b/i.test(x)?'Won':/won'?t quote|did.?n.?o?t quote/i.test(x)?'Not quoted':'Open'};
+const rs=n=>'Rs. '+Math.round(n).toLocaleString('en-IN'),sum=(a,f)=>a.reduce((t,r)=>t+f(r),0),amount=r=>num(r.value);
+const tb=(h,rows)=>`<table style="width:100%;border-collapse:collapse;margin:6px 0 14px;background:#fff;color:#000"><tr>${h.map(x=>`<th style="border:1px solid #999;padding:5px;text-align:left">${x}</th>`).join('')}</tr>${rows.map(r=>`<tr>${r.map(x=>`<td style="border:1px solid #999;padding:5px;height:auto">${x}</td>`).join('')}</tr>`).join('')||`<tr><td colspan="${h.length}" style="height:auto">None</td></tr>`}</table>`;
+function report(mo){const inM=d=>!mo||String(d||'').startsWith(mo),v=own('visit').filter(r=>inM(r.date)),all=own('quote'),q=all.filter(r=>inM(r.qdate));
+ let prev='';if(mo){const[y,n]=mo.split('-').map(Number);prev=iso(new Date(y,n-2,1)).slice(0,7)}
+ const by=x=>q.filter(r=>stage(r)===x),won=by('Won'),lost=by('Lost'),open=by('Open'),decided=won.length+lost.length;
+ const line=(n,a,b)=>mo?[n,a,b]:[n,a];
+ const group=k=>{const g={};q.forEach(r=>(g[esc(r[k]||'Not given')]??=[]).push(r));return Object.entries(g).sort((a,b)=>b[1].length-a[1].length).map(([n,a])=>[n,a.length,a.filter(r=>stage(r)==='Won').length,rs(sum(a,amount))])};
+ const undated=all.filter(r=>!/^\d{4}-/.test(r.qdate||'')).length;
+ return `<h2>Emizen CRM ${mo?'monthly':'all-time'} summary</h2><p>Name: ${esc(sel||'All team')}. Period: ${mo||'All records'}</p>`+
+ tb(mo?['Measure','This month','Last month']:['Measure','Total'],[line('Visits',v.length,own('visit').filter(r=>r.date?.startsWith(prev)).length),line('Quotations',q.length,all.filter(r=>r.qdate?.startsWith(prev)).length),line('Quoted value',rs(sum(q,amount)),rs(sum(all.filter(r=>r.qdate?.startsWith(prev)),amount)))])+
+ tb(['Result','Count','Value'],[['Won',won],['Lost',lost],['Open',open],['Not quoted',by('Not quoted')]].map(([n,a])=>[n,a.length,rs(sum(a,amount))]))+
+ `<p><b>Win rate:</b> ${decided?Math.round(won.length*100/decided)+'% of decided quotations':'no decided quotations yet'}<br><b>Expected from open quotations:</b> ${rs(sum(open,r=>amount(r)*Math.min(num(r.prob),100)/100))} (value × probability)</p><h3>Performance by person</h3>`+tb(['Person','Visits','Quotations','Won','Lost','Quoted value','Won value','Tasks due'],[...new Set([...v,...q].map(r=>nice(r.lead||cfg.name)))].map(n=>{const mq=q.filter(r=>nice(r.lead||cfg.name)===n),w=mq.filter(r=>stage(r)==='Won');return [esc(n),v.filter(r=>nice(r.lead||cfg.name)===n).length,mq.length,w.length,mq.filter(r=>stage(r)==='Lost').length,rs(sum(mq,amount)),rs(sum(w,amount)),db.filter(r=>picked(r)&&!r.deleted&&nice(r.lead||cfg.name)===n&&isDue(r)).length]}))+
+ '<h3>Top 5 open opportunities</h3>'+
+ tb(['Project','Person','Value','Probability','Status'],open.sort((a,b)=>amount(b)-amount(a)).slice(0,5).map(r=>[esc(r.project),esc(r.person),esc(r.value),esc(r.prob),esc(r.status)]))+
+ '<h3>By product</h3>'+tb(['Product','Quotations','Won','Value'],group('product'))+'<h3>By building type</h3>'+tb(['Building type','Quotations','Won','Value'],group('building'))+
+ '<h3>Next actions due or upcoming</h3>'+tb(['Date','Task','Project','Person'],db.filter(r=>picked(r)&&!r.deleted&&r.follow).sort((a,b)=>a.follow.localeCompare(b.follow)).slice(0,10).map(r=>[esc(r.follow),esc(r.task||'Follow up'),esc(r.project||r.company),esc(r.person)]))+
+ `<p><small>Won and lost are counted by quotation date. Per-piece prices are not added to values.${mo&&undated?` ${undated} quotations without a date are only in the all-time summary.`:''}</small></p>`}
+function full(mo){const inM=d=>!mo||String(d||'').startsWith(mo),v=own('visit').filter(r=>inM(r.date)),q=own('quote').filter(r=>inM(r.qdate));
+ const open=q.filter(r=>stage(r)==='Open'),total=sum(open,amount),top=[...open].sort((a,b)=>amount(b)-amount(a))[0],noPhone=v.filter(r=>!r.phone).length,noNext=v.filter(r=>!r.follow).length,late=db.filter(r=>picked(r)&&!r.deleted&&r.follow&&r.follow<today()).length,pc=(a,b)=>b?Math.round(a*100/b):0;
+ const note=[`${v.length} visits and ${q.length} quotations in this period.`];
+ if(top&&total)note.push(`The largest open quotation (${esc(top.project)}) is ${pc(amount(top),total)}% of open value${amount(top)*2>total?', so results depend heavily on it':''}.`);
+ if(late)note.push(`${late} follow-ups are overdue. Clear these first.`);
+ if(noNext)note.push(`${noNext} visits have no follow-up date.`);
+ if(noPhone)note.push(`${noPhone} visits have no phone number.`);
+ const bars=(title,a)=>{const max=Math.max(1,...a.map(x=>x[1]));return `<h3>${title}</h3>`+(a.map(([n,c])=>`<div style="display:flex;gap:8px;margin:3px 0;font-size:12px"><span style="width:180px">${esc(n)}</span><span style="flex:1"><span style="display:block;height:12px;width:${c*100/max}%;background:#0F766E;-webkit-print-color-adjust:exact;print-color-adjust:exact"></span></span><b>${c}</b></div>`).join('')||'<p>No data</p>')};
+ const count=(a,f)=>{const g={};a.forEach(r=>{const k=f(r)||'Not given';g[k]=(g[k]||0)+1});return Object.entries(g).sort((x,y)=>y[1]-x[1]).slice(0,10)};
+ const band=r=>{const p=num(r.prob);return p>=75?'High (75-100%)':p>=40?'Medium (40-74%)':'Low (under 40%)'};
+ return `<div>${report(mo)}<h3>Analysis and suggested actions</h3><ul>${note.map(x=>`<li>${x}</li>`).join('')}</ul>`+
+  bars('Visits by week of month',count(v,r=>r.date&&'Week '+Math.ceil(Number(r.date.slice(8))/7)).sort((a,b)=>a[0].localeCompare(b[0])))+
+  bars('Visits by product',count(v,r=>r.product))+bars('Visits by location',count(v,r=>r.address))+bars('Open quotations by probability',count(open,band))+bars('Quotations by lead',count(q,r=>r.lead))+
+  '<h3 style="break-before:page">All visits in this period</h3>'+tb(['Date','Person','Company','Project','Location','Next action'],v.sort((a,b)=>a.date.localeCompare(b.date)).map(r=>[r.date,r.person,r.company,r.project,r.address,r.next].map(esc)))+
+  '<h3>All quotations in this period</h3>'+tb(['Date','Project','Person','Product','Value','Probability','Status'],q.map(r=>[r.qdate,r.project,r.person,r.product,r.value,r.prob,r.status].map(esc)))+'</div>'}
+async function share(mo){try{
+ const box=document.createElement('div');box.innerHTML=full(mo);
+ const doc=new jspdf.jsPDF({orientation:'landscape',unit:'mm',format:'a4'});let y=12;
+ const clean=t=>String(t).normalize('NFKC').replace(/\s+/g,' ').trim();
+ const text=(t,size,bold)=>{doc.setFont('helvetica',bold?'bold':'normal');doc.setFontSize(size);for(const l of doc.splitTextToSize(clean(t),273)){if(y>198){doc.addPage();y=12}doc.text(l,12,y);y+=size*.5}y+=1};
+ for(const e of box.firstElementChild.children){const tag=e.tagName;
+  if(tag==='TABLE'){doc.autoTable({html:e,startY:y,margin:12,theme:'grid',styles:{fontSize:8},headStyles:{fillColor:[11,37,69]},didParseCell:d=>d.cell.text=d.cell.text.map(x=>x.normalize('NFKC'))});y=doc.lastAutoTable.finalY+7}
+  else if(tag==='H2'||tag==='H3'){if(y>180){doc.addPage();y=12}y+=2;text(e.textContent,tag==='H2'?16:12,true)}
+  else if(tag==='UL')for(const li of e.children)text('- '+li.textContent,10);
+  else if(tag==='DIV')text([...e.children].map(c=>c.textContent).filter(Boolean).join(':  '),10);
+  else for(const part of e.innerHTML.split('<br>')){const d=document.createElement('div');d.innerHTML=part;text(d.textContent,10)}}
+ await sendPdf(doc,`Emizen-CRM-summary-${mo||'all'}.pdf`)}catch(e){fail(e)}}
+const fail=e=>{if(e.name!=='AbortError')alert('Could not share: '+e.message)};
+async function sendPdf(doc,name){
+ if(window.Android){if(!window.Android.share)return alert('Install the new APK to share from the app');window.Android.share(doc.output('datauristring').split(',')[1],name);return}
+ const file=new File([doc.output('blob')],name,{type:'application/pdf'});
+ if(navigator.canShare?.({files:[file]}))await navigator.share({files:[file],title:name});else{doc.save(name);alert('PDF downloaded. Attach it in WhatsApp.')}}
+async function sheetPdf(h,title,per){try{
+ const box=document.createElement('div');box.innerHTML=h;const doc=new jspdf.jsPDF({orientation:'landscape',unit:'mm',format:'a4'}),W=281;
+ [...box.children].forEach((sec,p)=>{if(p)doc.addPage();const [t,info]=sec.firstElementChild.children;
+  doc.rect(8,8,W,16);doc.line(8+W/2,8,8+W/2,24);doc.setFont('times','bold');doc.setFontSize(18);doc.text(t.textContent,8+W/4,18,{align:'center'});
+  doc.setFont('helvetica','normal');doc.setFontSize(10);doc.text(info.innerHTML.split('<br>'),12+W/2,14);
+  doc.autoTable({html:sec.querySelector('table'),startY:24,margin:{left:8,right:8},theme:'grid',styles:{fontSize:per>6?8:9,textColor:0,lineColor:0,lineWidth:.2,cellPadding:1.5},headStyles:{fillColor:255},bodyStyles:{minCellHeight:per>6?15:25},
+   columnStyles:Object.fromEntries([4.5,19,13,14.5,15,15,19].map((w,i)=>[i,{cellWidth:W*w/100}])),didParseCell:d=>d.cell.text=d.cell.text.map(x=>x.normalize('NFKC'))})});
+ await sendPdf(doc,`Emizen-CRM-${title.toLowerCase()}-report.pdf`)}catch(e){fail(e)}}
+function summary(mo=today().slice(0,7)){back=()=>summary(mo);m.innerHTML=btn('Back','reports()')+`<p>Showing: <b>${esc(sel||'Everyone')}</b> (change Person under Reports)</p><label>Month<input type="month" id="sm" value="${mo}"></label>${btn('All time',"summary('')")}<br>${btn('Share full report PDF',`share('${mo}')`)}${btn('Print full report',`out(full('${mo}'))`)}<div style="overflow-x:auto">${report(mo)}</div>`;$('#sm').onchange=e=>summary(e.target.value)}
+const out=h=>{$('#print').innerHTML=h;setTimeout(()=>print(),100)};
+const table=(c,w,h,b)=>`<table class="${c}"><colgroup>${w.map(x=>`<col style="width:${x}%">`).join('')}</colgroup><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr>${b}</table>`;
+const who=()=>sel;
+const picked=r=>!sel||nice(r.lead||cfg.name)===nice(sel);
+const own=t=>of(t).filter(picked);
+const mine=()=>own('visit');
+function daily(d,send){if(!d)return;sheet(mine().filter(r=>r.date===d),'DAILY',new Date(d+'T00:00').toLocaleDateString('en-GB',{weekday:'long'})+', '+d,6,'d',send)}
+function recent(send){const a=mine().sort((x,y)=>y.date.localeCompare(x.date)||y.updated-x.updated).slice(0,10);if(!a.length)return alert('No visits yet');sheet(a,'Recent',a[a.length-1].date+' to '+a[0].date,10,'r',send)}
+function sheet(a,title,when,per,cls,send){const name=who()||(TEAM.length>1?'All team':cfg.name);let h='';
+ for(let p=0;p<Math.max(1,Math.ceil(a.length/per));p++){let b='';for(let i=p*per;i<p*per+per;i++){const r=a[i]||{};b+=`<tr><td>${i+1}</td><td>${esc(r.person)}</td><td>${esc(r.phone)}</td><td>${esc(r.designation)}</td><td>${[r.building,r.company,r.project].map(esc).join('<br>')}</td><td>${[r.address,r.office].map(esc).join('<br>')}</td><td>${[r.remarks,r.next].filter(Boolean).map(esc).join('<br>')}</td></tr>`}
+  h+=`<section><div class="t"><div>EMIZEN- ${title} REPORT</div><div>Name :- ${esc(name)}<br>Day/Date :- ${esc(when)}</div></div>${table(cls,[4.5,19,13,14.5,15,15,19],['Sn','Contact Person Name','Contact Ph. No.','Profession<br>Designation','Building Type<br>Company Name<br>Project Name','Site-Location<br>Address','Remarks'],b)}</section>`}
+ send?sheetPdf(h,title,per):out(h)}
+function beat(mo){if(!mo)return;const[y,n]=mo.split('-').map(Number),weeks=[];let w=[];
+ for(let i=1,last=new Date(y,n,0).getDate();i<=last;i++){const d=new Date(y,n-1,i),g=d.getDay();if(g<6)w[g]=d;if((g===6||i===last)&&w.length){weeks.push(w);w=[]}}
+ const names=d=>db.filter(r=>!r.deleted&&picked(r)).flatMap(r=>{const n=esc(r.company||r.person||r.project),a=[];if(r.type!=='quote'&&r.date===iso(d))a.push(r.type==='plan'?esc(r.task||'Visit')+': '+n:n);if(r.follow===iso(d))a.push(esc(r.task||'Follow up')+': '+n);return a}).join('<br>');
+ const rows=weeks.map((w,i)=>`<tr><td>Week ${i+1}</td>${[0,1,2,3,4,5].map(g=>`<td>Date: ${w[g]?w[g].getDate()+'<br>'+names(w[g]):''}</td>`).join('')}</tr>`);
+ let h='';for(let i=0;i<rows.length;i+=5)h+=`<section><h2 style="text-align:center;margin:4px">EMIZEN - MONTHLY BEAT PLAN</h2><p>Name: ${esc(sel||'All team')} &nbsp; Month: ${new Date(y,n-1).toLocaleString('en-GB',{month:'long'})} &nbsp; Year: ${y}</p>${table('p',[10,15,15,15,15,15,15],['Week','Sunday','Monday','Tuesday','Wednesday','Thursday','Friday'],rows.slice(i,i+5).join(''))}</section>`;
+ out(h)}
+function settings(){m.innerHTML=btn('Back','back()')+`<label>Team names (comma separated)<input id="tm" value="${esc(cfg.team||'Vivek, Saurav, Suagat')}"></label><label>Your name<input id="n" value="${esc(cfg.name)}"></label><label>Google script web address<input id="u" value="${esc(cfg.url)}"></label><label>Secret key<input id="k" type="password" value="${esc(cfg.key)}"></label><button class="b save">Save and sync</button><label>Import old records<input type="file" id="imp" accept=".json"></label>`;
+ $('#imp').onchange=async e=>{try{const a=JSON.parse(await e.target.files[0].text()).filter(x=>!find(x.id));a.forEach(x=>db.push({...x,updated:Date.now(),dirty:true}));put('visits',db);alert(a.length+' records imported');sync();home()}catch(x){alert('Import failed: '+x.message)}};
+ m.querySelector('.save').onclick=()=>{cfg={name:$('#n').value,url:$('#u').value.trim(),key:$('#k').value,team:$('#tm').value};team();put('cfg',cfg);sync();home()}}
+async function sync(){if(busy||!cfg.url||!navigator.onLine)return status();busy=true;
+ try{const res=await(await fetch(cfg.url,{method:'POST',body:JSON.stringify({key:cfg.key,rows:db.filter(r=>r.dirty)})})).json();
+  if(res.error)throw Error(res.error);if(res.v!==3)throw Error('Update the Google script');
+  for(const s of res.rows){s.updated=Number(s.updated);const i=db.findIndex(r=>r.id===s.id);if(i<0)db.push(s);else if(!db[i].dirty||s.updated>=db[i].updated)db[i]=s}
+  put('visits',db);note='Synced '+new Date().toLocaleTimeString()}catch(e){note='Sync failed: '+e.message}
+ busy=false;status()}
+addEventListener('online',sync);addEventListener('offline',status);
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
+home();status();sync();
