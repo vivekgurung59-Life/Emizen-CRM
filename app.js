@@ -1,9 +1,9 @@
 const B=['Hospital','Hotel','Resort','Commercial','Residential','Apartment','Governmental','Office','Mall','Industrial','School / College'].map(x=>x);
 const PR=['HVAC','Elevators','Ducting','MEP','VRF','Chiller','Air Conditioners','EPF'];
 const TASK=['Visit','Meet','Call','Message','Send quotation','Send profile / catalogue','Follow up','Site survey','Collect BOQ'];
-const person=['person','Contact person'],phone=['phone','Contact no.','tel'],job=['designation','Profession / designation'],bt=['building','Building type',{list:B}],co=['company','Company name'],pj=['project','Project name'],site=['address','Site location'],off=['office','Company address'],pr=['product','Product',{list:PR}],fu=['follow','Next task date','date'],tk=['task','Next task',['',...TASK]],rm=['remarks','Remarks','area'];
-const TEAM=[''],LEAD=['lead','Lead / entered by',TEAM];
-const PUR=['','New lead','Follow-up','Send quotation / profile','Collect BOQ / site survey'],MET=['Visit','Call','Message / WhatsApp','Office meeting'];
+const person=['person','Contact person'],phone=['phone','Contact no.','tel'],job=['designation','Profession / designation'],bt=['building','Building type',{list:B}],co=['company','Company name'],pj=['project','Project name'],site=['address','Site location'],off=['office','Company address'],pr=['product','Product',{list:PR}],fu=['follow','Next task date','date'],tk=['task','Next task',['No next task',...TASK]],rm=['remarks','Remarks','area'];
+const TEAM=[],ADD='+ Add new person',LEAD=['lead','Lead / entered by',TEAM];
+const PUR=['New lead','Follow-up','Send quotation / profile','Collect BOQ / site survey'],MET=['Visit','Call','Message / WhatsApp','Office meeting'];
 const kind=r=>[r.purpose,r.method||'Visit'].filter(Boolean).join(' · ');
 const V=[['date','Date','date'],LEAD,['purpose','Purpose',PUR],['method','Method',MET],person,phone,job,bt,co,pj,site,off,pr,['discussion','Discussion summary','area'],['samples','Samples / brochure'],['next','Next action'],tk,fu,rm];
 const Q=[LEAD,person,phone,pj,bt,pr,['capacity','Capacity'],['qdate','Quotation date'],['value','Estimated value'],['prob','Probability'],['status','Status',['Working on QTN','Quotation sent','Waiting for result','Need to follow up','Waiting for client response','Won','Lost',"Didn't quote"]],['tender','Expected tender'],tk,fu,rm];
@@ -11,7 +11,8 @@ const P=[['task','Task',TASK],LEAD,['date','Planned date','date'],person,phone,c
 const S={visit:[V,'Activity'],quote:[Q,'Quotation'],plan:[P,'Plan']};
 const get=(k,d)=>JSON.parse(localStorage.getItem(k))??d,put=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
 let db=get('visits',[]).map(r=>(r.building||=r.work,r)),cfg=get('cfg',{name:'Vivek',url:'',key:''}),busy=false,note='';
-function team(){TEAM.splice(0,99,'',...new Set([...(cfg.team||'Vivek, Saurav, Suagat').split(','),cfg.name].map(x=>x.trim()).filter(Boolean)))}
+function cap(n){return String(n||'').trim().toLowerCase().replace(/^./,c=>c.toUpperCase())}
+function team(){const a=cfg.admin===false?[cfg.name]:[...(cfg.team||'Vivek, Saurav, Suagat').split(','),cfg.name,...db.map(r=>r.lead)];TEAM.splice(0,99,...new Set(a.map(cap).filter(Boolean)))}
 team();let sel='';let back=()=>home();
 const nice=n=>n?n.trim().toLowerCase().replace(/^./,c=>c.toUpperCase()):'Not set';
 const $=s=>document.querySelector(s),m=$('#m');
@@ -43,29 +44,33 @@ const ckey=r=>low(r.person||r.company)+'|'+low(r.project||r.company);
 const people=()=>db.filter(r=>!r.deleted&&r.type!=='plan');
 function customers(){back=customers;const g={},text={};people().forEach(r=>{const k=ckey(r);g[k]=r;text[k]=(text[k]||'')+' '+Object.values(r).join(' ').toLowerCase()});
  m.innerHTML='<h3>Customers</h3><input id="q" placeholder="Search name, project, location, address, phone"><div id="l"></div>';
- const draw=()=>{const q=$('#q').value.toLowerCase();$('#l').innerHTML=Object.keys(g).filter(k=>text[k].includes(q)).map(k=>g[k]).sort((a,b)=>low(a.person).localeCompare(low(b.person))).map(r=>card(r,true)).join('')||'<p>Nothing here yet.</p>'};
+ const draw=()=>{const q=$('#q').value.toLowerCase();$('#l').innerHTML=Object.keys(g).filter(k=>text[k].includes(q)).map(k=>g[k]).sort((a,b)=>low(a.person||a.company||a.project).localeCompare(low(b.person||b.company||b.project))).map(r=>card(r,true)).join('')||'<p>Nothing here yet.</p>'};
  $('#q').oninput=draw;draw()}
 function details(id){const r=find(id),a=db.filter(x=>!x.deleted&&(ckey(x)===ckey(r)||(r.phone&&x.phone===r.phone)));
  m.innerHTML=btn('Back','customers()')+a.map(x=>`<div class="c"><b>${S[x.type||'visit'][1]}</b>`+[...S[x.type||'visit'][0],['history','Follow-up history']].filter(([k])=>x[k]).map(([k,l])=>`<div style="white-space:pre-line;margin-top:6px"><small>${l}</small><br>${esc(x[k])}</div>`).join('')+`<div class="a">${btn('Edit',`edit('${x.type||'visit'}','${esc(x.id)}')`)}</div></div>`).join('');scrollTo(0,0)}
 let openY=0;const shut=()=>document.querySelectorAll?.('.c.open').forEach(c=>c.classList.remove('open'));
 addEventListener('click',e=>{if(e.target.closest('.a'))return;const c=e.target.closest('.c'),was=c&&c.classList.contains('open');shut();if(c&&!was){c.classList.add('open');openY=scrollY}});
 addEventListener('scroll',()=>{if(Math.abs(scrollY-openY)>40)shut()},{passive:true});
+const opts=(a,v)=>a.map(o=>`<option${o===v?' selected':''}>${esc(o)}</option>`).join('');
+function pick(k,y,cur){const v=cur||{lead:cap(cfg.name),purpose:'New lead',method:'Visit',task:'No next task'}[k]||y[0];const a=[...new Set([...y,k==='lead'?cap(v):v])];if(k==='lead'&&cfg.admin!==false)a.push(ADD);return `<select name="${k}" required>${opts(a,k==='lead'?cap(v):v)}</select>`}
+addEventListener('change',e=>{const x=e.target;if(x.value!==ADD)return;const n=cap(prompt('Name of the new lead person'));
+ if(n){cfg.team=[...new Set([...TEAM,n])].join(', ');put('cfg',cfg);team();x.add(new Option(n,n),x.options[x.options.length-1]);x.value=n}else x.value=cap(cfg.name)});
 function edit(t,id,seed){const r=find(id)||seed||{type:t,date:t==='quote'?'':today(),lead:cfg.name,purpose:'New lead'};
- m.innerHTML=btn('Back','back()')+`<h3>${S[t][1]}</h3><form id="f">`+S[t][0].map(([k,l,y])=>`<label>${l}${y==='area'?`<textarea name="${k}">${esc(r[k])}</textarea>`:Array.isArray(y)?`<select name="${k}">${[...new Set([...y,r[k]||y[0]])].map(o=>`<option${o===r[k]?' selected':''}>${esc(o)}</option>`).join('')}</select>`:y&&y.list?`<input name="${k}" list="l_${k}" value="${esc(r[k])}"><datalist id="l_${k}">${y.list.map(o=>`<option value="${o}">`).join('')}</datalist>`:`<input name="${k}" type="${y||'text'}" value="${esc(r[k])}"${k==='date'?' required':''}>`}</label>`).join('')+'<button class="b">Save</button><button type="button" class="b" id="clr">Clear form</button>'+btn('Cancel','back()')+'</form>';
+ m.innerHTML=btn('Back','back()')+`<h3>${S[t][1]}</h3><form id="f">`+S[t][0].map(([k,l,y])=>`<label>${l}${y==='area'?`<textarea name="${k}">${esc(r[k])}</textarea>`:Array.isArray(y)?pick(k,y,r[k]):y&&y.list?`<input name="${k}" list="l_${k}" value="${esc(r[k])}"><datalist id="l_${k}">${y.list.map(o=>`<option value="${o}">`).join('')}</datalist>`:`<input name="${k}" type="${y||'text'}" value="${esc(r[k])}"${k==='date'||(k==='person'&&t!=='plan')?' required':''}>`}</label>`).join('')+'<button class="b">Save</button><button type="button" class="b" id="clr">Clear form</button>'+btn('Cancel','back()')+'</form>';
  scrollTo(0,0);
  const f=$('#f');
  $('#clr').onclick=()=>{if(!confirm('Clear all fields?'))return;for(const i of f.elements)if(i.name&&i.name!=='date'&&i.name!=='lead')i.value=i.tagName==='SELECT'?i.options[0].value:''};
  f.onchange=e=>{if(e.target.name!=='phone'||!e.target.value)return;const o=db.find(x=>x.phone===e.target.value&&x.id!==r.id&&!x.deleted);if(!o)return;
   for(const k of ['person','designation','company','project','building','address','office']){const i=f.elements[k];if(i&&!i.value&&o[k])i.value=o[k]}};
- f.onsubmit=e=>{e.preventDefault();Object.assign(r,Object.fromEntries(new FormData(e.target)));if(!r.id){r.id=crypto.randomUUID();db.push(r)}commit(r);list(t)}}
+ f.onsubmit=e=>{e.preventDefault();const v=Object.fromEntries(new FormData(e.target));if(v.lead===ADD)return alert('Choose a lead person');if('person' in v&&t!=='plan'&&!v.person.trim())return alert('Enter the contact person');if(t!=='plan')v.task=v.follow?(v.task==='No next task'?'Follow up':v.task):'';Object.assign(r,v);if(!r.id){r.id=crypto.randomUUID();db.push(r)}commit(r);list(t)}}
 function follow(id){const o=find(id),sel2=(n,a,v)=>`<select id="${n}">${a.map(x=>`<option${x===v?' selected':''}>${x}</option>`).join('')}</select>`;
- m.innerHTML=btn('Back','back()')+`<h3>Follow-up: ${esc(o.person||o.company||o.project)}</h3><label>Date<input type="date" id="dt" value="${today()}"></label><label>Lead / done by${sel2('ld',TEAM.filter(Boolean),cfg.name)}</label><label>Purpose${sel2('pu',PUR.slice(1),'Follow-up')}</label><label>Method${sel2('me',MET,'Call')}</label><label>What was discussed<textarea id="n"></textarea></label><label>Next task${sel2('tk',TASK,'Follow up')}</label><label>Next task date (leave empty if none)<input type="date" id="d"></label><button class="b save">Save</button>`+btn('Cancel','back()');
- m.querySelector('.save').onclick=()=>{const r={id:crypto.randomUUID(),type:'visit',date:$('#dt').value||today(),lead:$('#ld').value,purpose:$('#pu').value,method:$('#me').value,discussion:$('#n').value,follow:$('#d').value};
+ m.innerHTML=btn('Back','back()')+`<h3>Follow-up: ${esc(o.person||o.company||o.project)}</h3><label>Date<input type="date" id="dt" value="${today()}"></label><label>Lead / done by${sel2('ld',cfg.admin===false?TEAM:[...TEAM,ADD],cap(cfg.name))}</label><label>Purpose${sel2('pu',PUR,'Follow-up')}</label><label>Method${sel2('me',MET,'Call')}</label><label>What was discussed<textarea id="n"></textarea></label><label>Next task${sel2('tk',TASK,'Follow up')}</label><label>Next task date (leave empty if none)<input type="date" id="d"></label><button class="b save">Save</button>`+btn('Cancel','back()');
+ m.querySelector('.save').onclick=()=>{const r={id:crypto.randomUUID(),type:'visit',date:$('#dt').value||today(),lead:$('#ld').value===ADD?cap(cfg.name):$('#ld').value,purpose:$('#pu').value,method:$('#me').value,discussion:$('#n').value,follow:$('#d').value};
   r.task=r.follow?$('#tk').value:'';r.next=r.task;for(const k of ['person','phone','designation','company','project','building','address','office','product'])r[k]=o[k]||'';
   db.push(r);o.done='yes';commit(o);commit(r);home()}}
 function trash(id){const r=find(id);r.deleted=r.deleted?'':'yes';commit(r);home()}
 const cols={visit:['date','company','person','designation','phone','project','address','discussion','product','samples','next','follow'],quote:['lead','person','project','work','product','capacity','qdate','value','prob','status','tender','remarks']};
-function reports(){back=reports;setTimeout(()=>{const w=$('#who');if(w)w.onchange=()=>sel=w.value});m.innerHTML=`<h3>Print or share</h3><label>Person<select id="who"><option value="">Everyone</option>${TEAM.filter(Boolean).map(n=>`<option${n===sel?' selected':''}>${esc(n)}</option>`).join('')}</select></label><label>Date<input type="date" id="d" value="${today()}"></label>${btn('Print Daily Report',"daily($('#d').value)")}${btn('Share Daily Report PDF',"daily($('#d').value,1)")}<br>${btn('Print Recent Report','recent()')}${btn('Share Recent Report PDF','recent(1)')}<label>Month<input type="month" id="mo" value="${today().slice(0,7)}"></label>${btn('Print Monthly Beat Plan',"beat($('#mo').value)")}<h3>Performance</h3>${btn('Monthly summary','summary()')}`}
+function reports(){back=reports;team();if(cfg.admin===false)sel=cap(cfg.name);setTimeout(()=>{const w=$('#who');if(w)w.onchange=()=>sel=w.value});m.innerHTML=`<h3>Print or share</h3><label>Person<select id="who">${cfg.admin===false?'':'<option value="">Everyone</option>'}${TEAM.filter(Boolean).map(n=>`<option${n===sel?' selected':''}>${esc(n)}</option>`).join('')}</select></label><label>Date<input type="date" id="d" value="${today()}"></label>${btn('Print Daily Report',"daily($('#d').value)")}${btn('Share Daily Report PDF',"daily($('#d').value,1)")}<br>${btn('Print Recent Report','recent()')}${btn('Share Recent Report PDF','recent(1)')}<label>Month<input type="month" id="mo" value="${today().slice(0,7)}"></label>${btn('Print Monthly Beat Plan',"beat($('#mo').value)")}<h3>Performance</h3>${btn('Monthly summary','summary()')}`}
 const num=v=>/per/i.test(v||'')?0:Number((String(v||'').match(/\d[\d,]*(\.\d+)?/)||['0'])[0].replace(/,/g,''));
 const stage=r=>{const x=[r.status,r.tender].join(' ');return /\blost\b/i.test(x)?'Lost':/\bwon\b/i.test(x)?'Won':/won'?t quote|did.?n.?o?t quote/i.test(x)?'Not quoted':'Open'};
 const rs=n=>'Rs. '+Math.round(n).toLocaleString('en-IN'),sum=(a,f)=>a.reduce((t,r)=>t+f(r),0),amount=r=>num(r.value);
@@ -150,9 +155,9 @@ function settings(){m.innerHTML=btn('Back','back()')+`<label>Team names (comma s
  m.querySelector('.save').onclick=()=>{cfg={name:$('#n').value,url:$('#u').value.trim(),key:$('#k').value,team:$('#tm').value};team();put('cfg',cfg);sync();home()}}
 async function sync(){if(busy||!cfg.url||!navigator.onLine)return status();busy=true;
  try{const res=await(await fetch(cfg.url,{method:'POST',body:JSON.stringify({key:cfg.key,rows:db.filter(r=>r.dirty)})})).json();
-  if(res.error)throw Error(res.error);if(res.v!==4)throw Error('Update the Google script');
+  if(res.error)throw Error(res.error);if(res.v!==5)throw Error('Update the Google script');cfg.name=res.user||cfg.name;cfg.admin=res.admin;put('cfg',cfg);
   for(const s of res.rows){s.updated=Number(s.updated);const i=db.findIndex(r=>r.id===s.id);if(i<0)db.push(s);else if(!db[i].dirty||s.updated>=db[i].updated)db[i]=s}
-  put('visits',db);note='Synced '+new Date().toLocaleTimeString()}catch(e){note='Sync failed: '+e.message}
+  put('visits',db);team();note='Synced '+new Date().toLocaleTimeString()}catch(e){note='Sync failed: '+e.message}
  busy=false;status()}
 addEventListener('online',sync);addEventListener('offline',status);
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
