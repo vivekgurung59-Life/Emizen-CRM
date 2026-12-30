@@ -27,7 +27,7 @@ function commit(r){setTimeout(()=>toast('Saved'),0);r.updated=Date.now();r.dirty
 const btn=(t,f)=>`<button class="b" onclick="${f}">${t}</button>`;
 function card(r,view){const t=r.type||'visit',due=isDue(r),id=esc(r.id);
  const head=[r.project||r.company,r.address,r.phone].filter(Boolean).map(esc).join('<br>');
- return `<div class="c${due?' due':''}"><b>${esc(r.person||r.company||r.project)}</b><br>${head}<br><small>${esc([t==='visit'&&kind(r),r.lead,t==='plan'&&r.task,r.date||r.qdate,r.status,r.value].filter(Boolean).join(', '))}${r.follow?`<br>${esc(r.task||'Follow up')} on ${esc(r.follow)}${due?' (due)':''}`:''}</small><div class="a">${r.deleted?btn('Restore',`trash('${id}')`):btn('Call',`dial('${id}')`)+btn('WhatsApp',`dial('${id}',1)`)+btn('Edit',`edit('${t}','${id}')`)+btn('Follow-up',`follow('${id}')`)+(t==='plan'?btn(r.done?'Not done':'Done',`done('${id}')`):btn('+ Quotation',`quoteFrom('${id}')`))+btn('Delete',`trash('${id}')`)+`<button class="b last" onclick="details('${id}')">View details</button>`}</div></div>`}
+ return `<div class="c${due?' due':''}"><b>${esc(r.person||r.company||r.project||'(No name)')}</b><br>${head}<br><small>${esc([t==='visit'&&kind(r),r.lead,t==='plan'&&r.task,r.date||r.qdate,r.status,r.value].filter(Boolean).join(', '))}${r.follow?`<br>${esc(r.task||'Follow up')} on ${esc(r.follow)}${due?' (due)':''}`:''}</small><div class="a">${r.deleted?btn('Restore',`trash('${id}')`):btn('Call',`dial('${id}')`)+btn('WhatsApp',`dial('${id}',1)`)+btn('Edit',`edit('${t}','${id}')`)+btn('Follow-up',`follow('${id}')`)+(t==='plan'?btn(r.done?'Not done':'Done',`done('${id}')`):btn('+ Quotation',`quoteFrom('${id}')`))+btn('Delete',`trash('${id}')`)+`<button class="b last" onclick="details('${id}')">View details</button>`}</div></div>`}
 function dial(id,wp){const r=find(id);if(!String(r.phone||'').replace(/\D/g,'')){alert('No phone number yet. Add it and save.');return edit(r.type||'visit',id)}
  location.href=wp?'https://wa.me/'+wa(r.phone):'tel:'+String(r.phone).replace(/[^\d+]/g,'')}
 const isDue=r=>r.type==='plan'?!r.done&&r.date<=today():!r.done&&!!r.follow&&r.follow<=today();
@@ -37,16 +37,17 @@ function quoteFrom(id){const v=find(id),r={type:'quote',lead:v.lead||cfg.name};f
 const cards=a=>a.map(r=>card(r)).join('')||'<p>Nothing here yet.</p>';
 function home(){back=home;const due=db.filter(r=>!r.deleted&&isDue(r)),v=of('visit');
  m.innerHTML=`<div class="s"><button onclick="list('visit')"><b>${v.length}</b>Activities</button><button onclick="list('quote')"><b>${of('quote').length}</b>Quotations</button><button onclick="$('#due').scrollIntoView({behavior:'smooth'})"><b>${due.length}</b>Due</button></div><p>${btn('+ Activity',"edit('visit')")}${btn('+ Quotation',"edit('quote')")}${btn('+ Plan',"edit('plan')")}</p><h3 id="due">Tasks due</h3>${cards(due)}<h3>Upcoming plans</h3>${cards(of('plan').filter(r=>!r.done&&r.date>today()).sort((a,b)=>a.date.localeCompare(b.date)).slice(0,5))}<h3>Recent activities</h3>${cards(v.sort((a,b)=>b.date.localeCompare(a.date)).slice(0,5))}`}
+const countText=(x,y,q,w)=>!q?`${y} ${w}`:x?`${x} of ${y} ${w}`:`No matches in ${y} ${w}`;
 function list(t){back=()=>list(t);m.innerHTML=`${btn('+ New',`edit('${t}')`)}${t==='visit'?btn('Plans',"list('plan')"):''}<input id="q" placeholder="Search anything"><div class="bar"><label><input type="checkbox" id="x"> Show Trash</label><b id="n"></b></div><div id="l"></div>`;
  const draw=()=>{const s=$('#q').value.toLowerCase(),all=db.filter(r=>(r.type||'visit')===t&&!!r.deleted===!!$('#x').checked),a=all.filter(r=>Object.values(r).join(' ').toLowerCase().includes(s));
-  $('#n').textContent=`Showing ${a.length} of ${all.length}`;$('#l').innerHTML=cards(a.sort((x,y)=>(y.date||y.qdate||'').localeCompare(x.date||x.qdate||'')))};
+  $('#n').textContent=countText(a.length,all.length,s,t==='quote'?'quotations':t==='plan'?'plans':'activities');$('#l').innerHTML=cards(a.sort((x,y)=>(y.date||y.qdate||'').localeCompare(x.date||x.qdate||'')))};
  $('#q').oninput=$('#x').onchange=draw;draw()}
 const low=x=>String(x||'').trim().toLowerCase();
 const ckey=r=>low(r.person||r.company)+'|'+low(r.project||r.company);
 const people=()=>db.filter(r=>!r.deleted&&r.type!=='plan');
 function customers(){back=customers;const g={},text={};people().forEach(r=>{const k=ckey(r);g[k]=r;text[k]=(text[k]||'')+' '+Object.values(r).join(' ').toLowerCase()});
  m.innerHTML='<h3>Customers</h3><input id="q" placeholder="Search name, project, location, address, phone"><div class="bar"><b id="n"></b></div><div id="l"></div>';
- const draw=()=>{const q=$('#q').value.toLowerCase();const hit=Object.keys(g).filter(k=>text[k].includes(q));$('#n').textContent=`Showing ${hit.length} of ${Object.keys(g).length} customers`;$('#l').innerHTML=hit.map(k=>g[k]).sort((a,b)=>low(a.person||a.company||a.project).localeCompare(low(b.person||b.company||b.project))).map(r=>card(r)).join('')||'<p>Nothing here yet.</p>'};
+ const draw=()=>{const q=$('#q').value.toLowerCase();const hit=Object.keys(g).filter(k=>text[k].includes(q));$('#n').textContent=countText(hit.length,Object.keys(g).length,q,'customers');$('#l').innerHTML=hit.map(k=>g[k]).sort((a,b)=>low(a.person||a.company||a.project).localeCompare(low(b.person||b.company||b.project))).map(r=>card(r)).join('')||'<p>Nothing here yet.</p>'};
  $('#q').oninput=draw;draw()}
 function details(id){const r=find(id),a=db.filter(x=>!x.deleted&&(ckey(x)===ckey(r)||(r.phone&&x.phone===r.phone)));
  m.innerHTML=btn('Back','back()')+a.map(x=>`<div class="c"><b>${S[x.type||'visit'][1]}</b>`+[...S[x.type||'visit'][0],['history','Follow-up history']].filter(([k])=>x[k]).map(([k,l])=>`<div style="white-space:pre-line;margin-top:6px"><small>${l}</small><br>${esc(x[k])}</div>`).join('')+`<div class="a">${btn('Edit',`edit('${x.type||'visit'}','${esc(x.id)}')`)}</div></div>`).join('');scrollTo(0,0)}
@@ -86,7 +87,7 @@ function report(mo){const inM=d=>!mo||String(d||'').startsWith(mo),v=own('visit'
  return `<h2>Emizen CRM ${mo?'monthly':'all-time'} summary</h2><p>Name: ${esc(sel||'All team')}. Period: ${mo||'All records'}</p>`+
  tb(mo?['Measure','This month','Last month']:['Measure','Total'],[line('Activities',v.length,own('visit').filter(r=>r.date?.startsWith(prev)).length),line('Quotations',q.length,all.filter(r=>r.qdate?.startsWith(prev)).length),line('Quoted value',rs(sum(q,amount)),rs(sum(all.filter(r=>r.qdate?.startsWith(prev)),amount)))])+
  tb(['Result','Count','Value'],[['Won',won],['Lost',lost],['Open',open],['Not quoted',by('Not quoted')]].map(([n,a])=>[n,a.length,rs(sum(a,amount))]))+
- `<p><b>Win rate:</b> ${decided?Math.round(won.length*100/decided)+'% of decided quotations':'no decided quotations yet'}<br><b>Expected from open quotations:</b> ${rs(sum(open,r=>amount(r)*Math.min(num(r.prob),100)/100))} (value × probability)</p><h3>Performance by person</h3>`+tb(['Person','Activities','New leads','Follow-ups','Calls','Quotations','Won','Lost','Quoted value','Won value','Tasks due'],[...new Set([...v,...q].map(r=>nice(r.lead||cfg.name)))].map(n=>{const mq=q.filter(r=>nice(r.lead||cfg.name)===n),w=mq.filter(r=>stage(r)==='Won');return [esc(n),...[()=>true,r=>r.purpose==='New lead',r=>r.purpose==='Follow-up',r=>r.method==='Call'].map(f=>v.filter(r=>nice(r.lead||cfg.name)===n&&f(r)).length),mq.length,w.length,mq.filter(r=>stage(r)==='Lost').length,rs(sum(mq,amount)),rs(sum(w,amount)),db.filter(r=>picked(r)&&!r.deleted&&nice(r.lead||cfg.name)===n&&isDue(r)).length]}))+
+ `<p><b>Win rate:</b> ${decided?Math.round(won.length*100/decided)+'% of decided quotations':'no decided quotations yet'}<br><b>Expected from open quotations:</b> ${rs(sum(open,r=>amount(r)*Math.min(num(r.prob),100)/100))} (value × probability)</p><h3>Performance by person</h3>`+tb(['Person','Activities','New leads','Follow-ups','Calls','Quotations','Won','Lost','Quoted value','Won value','Tasks due'],[...new Set([...v,...q].map(r=>nice(r.lead)))].map(n=>{const mq=q.filter(r=>nice(r.lead)===n),w=mq.filter(r=>stage(r)==='Won');return [esc(n),...[()=>true,r=>r.purpose==='New lead',r=>r.purpose==='Follow-up',r=>r.method==='Call'].map(f=>v.filter(r=>nice(r.lead)===n&&f(r)).length),mq.length,w.length,mq.filter(r=>stage(r)==='Lost').length,rs(sum(mq,amount)),rs(sum(w,amount)),db.filter(r=>picked(r)&&!r.deleted&&nice(r.lead)===n&&isDue(r)).length]}))+
  '<h3>Activities by purpose and method</h3>'+tb(['Purpose and method','Count'],Object.entries(v.reduce((g,r)=>(g[kind(r)]=(g[kind(r)]||0)+1,g),{})).map(([a,b])=>[esc(a),b]))+
  '<h3>Top 5 open opportunities</h3>'+
  tb(['Project','Person','Value','Probability','Status'],open.sort((a,b)=>amount(b)-amount(a)).slice(0,5).map(r=>[esc(r.project),esc(r.person),esc(r.value),esc(r.prob),esc(r.status)]))+
@@ -137,7 +138,7 @@ function summary(mo=today().slice(0,7)){back=()=>summary(mo);m.innerHTML=btn('Ba
 const out=h=>{$('#print').innerHTML=h;setTimeout(()=>print(),100)};
 const table=(c,w,h,b)=>`<table class="${c}"><colgroup>${w.map(x=>`<col style="width:${x}%">`).join('')}</colgroup><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr>${b}</table>`;
 const who=()=>sel;
-const picked=r=>!sel||nice(r.lead||cfg.name)===nice(sel);
+const picked=r=>!sel||nice(r.lead)===nice(sel);
 const own=t=>of(t).filter(picked);
 const mine=()=>own('visit');
 function daily(d,send){if(!d)return;sheet(mine().filter(r=>r.date===d),'DAILY',new Date(d+'T00:00').toLocaleDateString('en-GB',{weekday:'long'})+', '+d,6,'d',send)}
@@ -171,7 +172,8 @@ async function sync(){if(busy||!cfg.url||!navigator.onLine)return status();busy=
  try{const res=await(await fetch(cfg.url,{method:'POST',body:JSON.stringify({key:cfg.key,rows:db.filter(r=>r.dirty)})})).json();
   if(res.error)throw Error(res.error);if(res.v!==6)throw Error('Update the Google script');cfg.name=res.user||cfg.name;cfg.admin=res.admin;cfg.owner=res.owner;cfg.names=res.names;if(!res.admin){const keep=new Set(res.rows.map(r=>r.id));db=db.filter(r=>r.dirty||keep.has(r.id))}put('cfg',cfg);
   for(const s of res.rows){s.updated=Number(s.updated);const i=db.findIndex(r=>r.id===s.id);if(i<0)db.push(s);else if(!db[i].dirty||s.updated>=db[i].updated)db[i]=s}
-  put('visits',db);team();note='Synced '+new Date().toLocaleTimeString()}catch(e){note='Sync failed: '+e.message}
+  let fixed=0;if(res.owner)for(const r of db)if(!String(r.lead||'').trim()){r.lead=cap(cfg.name);r.updated=Date.now();r.dirty=true;fixed++}
+  if(fixed)setTimeout(sync,500);put('visits',db);team();note='Synced '+new Date().toLocaleTimeString()}catch(e){note='Sync failed: '+e.message}
  busy=false;status()}
 addEventListener('online',sync);addEventListener('offline',status);
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
