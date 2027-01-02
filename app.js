@@ -1,16 +1,16 @@
 const B=['Hospital','Hotel','Resort','Commercial','Residential','Apartment','Governmental','Office','Mall','Industrial','School / College'].map(x=>x);
 const PR=['HVAC','Elevators','Ducting','MEP','VRF','Chiller','Air Conditioners','EPF'];
 const TASK=['Visit','Meet','Call','Message','Send quotation','Send profile / catalogue','Follow up','Site survey','Collect BOQ'];
-const person=['person','Contact person'],phone=['phone','Contact no.','tel'],job=['designation','Profession / designation'],bt=['building','Building type',{list:B}],co=['company','Company name'],pj=['project','Project name'],site=['address','Site location'],off=['office','Company address'],pr=['product','Product',{list:PR}],fu=['follow','Next task date','date'],tk=['task','Next task',['No next task',...TASK]],rm=['remarks','Remarks','area'];
+const person=['person','Contact person'],phone=['phone','Contact no.','tel'],job=['designation','Profession / designation'],bt=['building','Building type',{list:B}],co=['company','Company name'],pj=['project','Project name'],site=['address','Site location'],off=['office','Company address'],pr=['product','Product',{list:PR}],fu=['follow','Task date','date'],tk=['task','Assign task',['No task assigned',...TASK]],rm=['remarks','Remarks','area'];
 const TEAM=[],ADD='+ Add new person',LEAD=['lead','Lead / entered by',TEAM];
 const PUR=['New lead','Follow-up','Send quotation / profile','Collect BOQ / site survey'],MET=['Visit','Call','Message / WhatsApp','Office meeting'];
 const kind=r=>[r.purpose,r.method||'Visit'].filter(Boolean).join(' · ');
 const V=[['date','Date','date'],LEAD,['purpose','Purpose',PUR],['method','Method',MET],person,phone,job,bt,co,pj,site,off,pr,['discussion','Discussion summary','area'],['samples','Samples / brochure'],['next','Next action'],tk,fu,rm];
 const Q=[LEAD,person,phone,pj,bt,pr,['capacity','Capacity'],['qdate','Quotation date'],['value','Estimated value'],['prob','Probability'],['status','Status',['Working on QTN','Quotation sent','Waiting for result','Need to follow up','Waiting for client response','Won','Lost',"Didn't quote"]],['tender','Expected tender'],tk,fu,rm];
-const P=[['task','Task type',TASK],LEAD,['date','Task date','date'],person,phone,co,pj,site,rm];
+const P=[['next','Task name'],['task','Task type',TASK],LEAD,['date','Task date','date'],person,phone,co,pj,site,rm];
 const S={visit:[V,'Activity'],quote:[Q,'Quotation'],plan:[P,'Task']};
 const get=(k,d)=>JSON.parse(localStorage.getItem(k))??d,put=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
-let db=get('visits',[]).map(r=>(r.building||=r.work,r)),cfg=get('cfg',{name:'Vivek',url:'',key:''}),busy=false,note='';
+let db=get('visits',[]).map(r=>(r.task==='No next task'&&(r.task=''),r.building||=r.work,r)),cfg=get('cfg',{name:'Vivek',url:'',key:''}),busy=false,note='';
 function cap(n){return String(n||'').trim().toLowerCase().replace(/(^|\s)\S/g,c=>c.toUpperCase())}
 function team(){const base=cfg.people?cfg.people.map(p=>p.name):(cfg.team||'').split(',');const a=cfg.admin===false?[cfg.name]:[...base,cfg.name,...db.map(r=>r.lead)];TEAM.splice(0,99,...new Set(a.map(cap).filter(Boolean)))}
 function label(n){const p=(cfg.people||[]).find(x=>cap(x.name)===cap(n));return p?`${n} (${p.role})`:n}
@@ -28,7 +28,7 @@ function commit(r){setTimeout(()=>toast('Saved'),0);r.updated=Date.now();r.dirty
 const btn=(t,f)=>`<button class="b" onclick="${f}">${t}</button>`;
 function card(r,view){const t=r.type||'visit',due=isDue(r),id=esc(r.id);
  const head=[r.project||r.company,r.address,r.phone].filter(Boolean).map(esc).join('<br>');
- return `<div class="c${due?' due':''}"><b>${esc(r.person||r.company||r.project||'(No name)')}</b><br>${head}<br><small>${esc([t==='visit'&&kind(r),r.by&&(t==='plan'||r.follow)?'':r.lead,t==='plan'&&r.task,r.date||r.qdate,r.status,r.value].filter(Boolean).join(', '))}${r.follow?`<br>${esc(r.task||'Follow up')} on ${esc(r.follow)}${due?' (due)':''}`:''}</small>${r.by&&(t==='plan'||r.follow)?`<br><small>Assigned by ${esc(r.by)} → to ${esc(r.lead)}</small>`:''}<div class="a">${r.deleted?btn('Restore',`trash('${id}')`)+(cfg.admin===false?'':btn('Delete permanently',`purge('${id}')`)):btn('Call',`dial('${id}')`)+btn('WhatsApp',`dial('${id}',1)`)+btn('Edit',`edit('${t}','${id}')`)+btn('Follow-up',`follow('${id}')`)+(t==='plan'?btn(r.done?'Not done':'Done',`done('${id}')`):btn('+ Quotation',`quoteFrom('${id}')`))+btn('Delete',`trash('${id}')`)+`<div class="two">${btn('View details',`details('${id}')`)}${btn('Share',`shareOne('${id}')`)}</div>`}</div></div>`}
+ return `<div class="c${due?' due':''}"><b>${esc((t==='plan'&&r.next)||r.person||r.company||r.project||'(No name)')}</b><br>${t==='plan'&&r.next&&r.person?esc(r.person)+'<br>':''}${head}<br><small>${esc([t==='visit'&&kind(r),r.by&&(t==='plan'||r.follow)?'':r.lead,t==='plan'&&r.task,r.date||r.qdate,r.status,r.value].filter(Boolean).join(', '))}${r.follow?`<br>${esc(r.task||'Follow up')} on ${esc(r.follow)}${due?' (due)':''}`:''}</small>${r.by&&(t==='plan'||r.follow)?`<br><small>Assigned by ${esc(r.by)} → to ${esc(r.lead)}</small>`:''}<div class="a">${r.deleted?btn('Restore',`trash('${id}')`)+(cfg.admin===false?'':btn('Delete permanently',`purge('${id}')`)):btn('Call',`dial('${id}')`)+btn('WhatsApp',`dial('${id}',1)`)+btn('Edit',`edit('${t}','${id}')`)+btn('Follow-up',`follow('${id}')`)+(t==='plan'?btn(r.done?'Not done':'Done',`done('${id}')`):btn('+ Quotation',`quoteFrom('${id}')`))+btn('Delete',`trash('${id}')`)+`<div class="two">${btn('View details',`details('${id}')`)}${btn('Share',`shareOne('${id}')`)}</div>`}</div></div>`}
 function dial(id,wp){const r=find(id);if(!String(r.phone||'').replace(/\D/g,'')){alert('No phone number yet. Add it and save.');return edit(r.type||'visit',id)}
  location.href=wp?'https://wa.me/'+wa(r.phone):'tel:'+String(r.phone).replace(/[^\d+]/g,'')}
 const isDue=r=>r.type==='plan'?!r.done&&r.date<=today():!r.done&&!!r.follow&&r.follow<=today();
@@ -56,19 +56,19 @@ let openY=0;const shut=()=>document.querySelectorAll?.('.c.open').forEach(c=>c.c
 addEventListener('click',e=>{if(e.target.closest('.a'))return;const c=e.target.closest('.c'),was=c&&c.classList.contains('open');shut();if(c&&!was){c.classList.add('open');openY=scrollY}});
 addEventListener('scroll',()=>{if(Math.abs(scrollY-openY)>40)shut()},{passive:true});
 const opts=(a,v,lead)=>a.map(o=>`<option value="${esc(o)}"${o===v?' selected':''}>${esc(lead?label(o):o)}</option>`).join('');
-function pick(k,y,cur){const v=cur||{lead:cap(cfg.name),purpose:'New lead',method:'Visit',task:'No next task'}[k]||y[0];const a=[...new Set([...y,k==='lead'?cap(v):v])];return `<select name="${k}" required>${opts(a,k==='lead'?cap(v):v,k==='lead')}</select>`}
+function pick(k,y,cur){const v=cur||{lead:cap(cfg.name),purpose:'New lead',method:'Visit',task:'No task assigned'}[k]||y[0];const a=[...new Set([...y,k==='lead'?cap(v):v])];return `<select name="${k}" required>${opts(a,k==='lead'?cap(v):v,k==='lead')}</select>`}
 addEventListener('change',e=>{const x=e.target;if(x.value!==ADD)return;const n=cap(prompt('Name of the new lead person'));
  if(n){cfg.team=[...new Set([...TEAM,n])].join(', ');put('cfg',cfg);team();x.add(new Option(n,n),x.options[x.options.length-1]);x.value=n}else x.value=cap(cfg.name)});
 function edit(t,id,seed){const r=find(id)||seed||{type:t,date:t==='quote'?'':today(),lead:cfg.name,purpose:'New lead'};
- m.innerHTML=btn('Back','back()')+`<h3>${S[t][1]}</h3><form id="f">`+S[t][0].map(([k,l,y])=>`<label>${l}${y==='area'?`<textarea name="${k}">${esc(r[k])}</textarea>`:Array.isArray(y)?pick(k,k==='lead'&&t==='plan'&&cfg.people?cfg.people.map(p=>cap(p.name)):y,r[k]):y&&y.list?`<input name="${k}" list="l_${k}" value="${esc(r[k])}"><datalist id="l_${k}">${y.list.map(o=>`<option value="${o}">`).join('')}</datalist>`:`<input name="${k}" type="${y||'text'}" value="${esc(r[k])}"${k==='date'||(k==='person'&&t!=='plan')?' required':''}>`}</label>`).join('')+'<button class="b">Save</button><button type="button" class="b" id="clr">Clear form</button>'+btn('Cancel','back()')+'</form>';
+ m.innerHTML=btn('Back','back()')+`<h3>${S[t][1]}</h3><form id="f">`+S[t][0].map(([k,l,y])=>`<label>${l}${y==='area'?`<textarea name="${k}">${esc(r[k])}</textarea>`:Array.isArray(y)?pick(k,k==='lead'&&t==='plan'&&cfg.people?cfg.people.map(p=>cap(p.name)):y,k==='task'&&t==='plan'?(TASK.includes(r.task)?r.task:'Follow up'):r[k]):y&&y.list?`<input name="${k}" list="l_${k}" value="${esc(r[k])}"><datalist id="l_${k}">${y.list.map(o=>`<option value="${o}">`).join('')}</datalist>`:`<input name="${k}" type="${y||'text'}" value="${esc(r[k])}"${k==='date'||(k==='next'&&t==='plan')||(k==='person'&&t!=='plan')?' required':''}>`}</label>`).join('')+'<button class="b">Save</button><button type="button" class="b" id="clr">Clear form</button>'+btn('Cancel','back()')+'</form>';
  scrollTo(0,0);
  const f=$('#f');
  $('#clr').onclick=()=>{if(!confirm('Clear all fields?'))return;for(const i of f.elements)if(i.name&&i.name!=='date'&&i.name!=='lead')i.value=i.tagName==='SELECT'?i.options[0].value:''};
  f.onchange=e=>{if(e.target.name!=='phone'||!e.target.value)return;const o=db.find(x=>x.phone===e.target.value&&x.id!==r.id&&!x.deleted);if(!o)return;
   for(const k of ['person','designation','company','project','building','address','office']){const i=f.elements[k];if(i&&!i.value&&o[k])i.value=o[k]}};
- f.onsubmit=e=>{e.preventDefault();const v=Object.fromEntries(new FormData(e.target));if(v.lead===ADD)return alert('Choose a lead person');if('person' in v&&t!=='plan'&&!v.person.trim())return alert('Enter the contact person');if(t!=='plan')v.task=v.follow?(v.task==='No next task'?'Follow up':v.task):'';if((t==='plan'||v.follow)&&(!r.id||cap(r.lead)!==cap(v.lead)))r.by=cap(cfg.name);Object.assign(r,v);if(!r.id){r.id=crypto.randomUUID();db.push(r)}commit(r);list(t)}}
+ f.onsubmit=e=>{e.preventDefault();const v=Object.fromEntries(new FormData(e.target));if(v.lead===ADD)return alert('Choose a lead person');if('person' in v&&t!=='plan'&&!v.person.trim())return alert('Enter the contact person');if(t!=='plan')v.task=v.follow?(v.task==='No task assigned'?'Follow up':v.task):'';if((t==='plan'||v.follow)&&(!r.id||cap(r.lead)!==cap(v.lead)))r.by=cap(cfg.name);Object.assign(r,v);if(!r.id){r.id=crypto.randomUUID();db.push(r)}commit(r);list(t)}}
 function follow(id){const o=find(id),sel2=(n,a,v)=>`<select id="${n}">${a.map(x=>`<option${x===v?' selected':''}>${x}</option>`).join('')}</select>`;
- m.innerHTML=btn('Back','back()')+`<h3>Follow-up: ${esc(o.person||o.company||o.project)}</h3><label>Date<input type="date" id="dt" value="${today()}"></label><label>Lead / done by${`<select id="ld">${opts(TEAM,cap(cfg.name),true)}</select>`}</label><label>Purpose${sel2('pu',PUR,'Follow-up')}</label><label>Method${sel2('me',MET,'Call')}</label><label>What was discussed<textarea id="n"></textarea></label><label>Next task${sel2('tk',TASK,'Follow up')}</label><label>Next task date (leave empty if none)<input type="date" id="d"></label><button class="b save">Save</button>`+btn('Cancel','back()');
+ m.innerHTML=btn('Back','back()')+`<h3>Follow-up: ${esc(o.person||o.company||o.project)}</h3><label>Date<input type="date" id="dt" value="${today()}"></label><label>Lead / done by${`<select id="ld">${opts(TEAM,cap(cfg.name),true)}</select>`}</label><label>Purpose${sel2('pu',PUR,'Follow-up')}</label><label>Method${sel2('me',MET,'Call')}</label><label>What was discussed<textarea id="n"></textarea></label><label>Assign task${sel2('tk',TASK,'Follow up')}</label><label>Task date (leave empty if none)<input type="date" id="d"></label><button class="b save">Save</button>`+btn('Cancel','back()');
  m.querySelector('.save').onclick=()=>{const r={id:crypto.randomUUID(),type:'visit',date:$('#dt').value||today(),lead:$('#ld').value===ADD?cap(cfg.name):$('#ld').value,purpose:$('#pu').value,method:$('#me').value,discussion:$('#n').value,follow:$('#d').value};
   r.task=r.follow?$('#tk').value:'';if(r.follow)r.by=cap(cfg.name);r.next=r.task;for(const k of ['person','phone','designation','company','project','building','address','office','product'])r[k]=o[k]||'';
   db.push(r);o.done='yes';commit(o);commit(r);back()}}
@@ -79,7 +79,7 @@ function trash(id){const r=find(id);if(r.deleted){r.deleted='';commit(r);return 
  document.body.append(d)}
 function purge(id){const r=find(id);if(!confirm('Delete permanently? This cannot be undone.'))return;
  for(const k of Object.keys(r))if(!['id','type','lead','by'].includes(k))delete r[k];r.deleted='purged';commit(r);back()}
-function shareText(r){const t=r.type||'visit';return '*Emizen CRM - '+S[t][1]+'*\n'+[...S[t][0],['by','Assigned by'],['history','Follow-up history']].filter(([k])=>r[k]&&r[k]!=='No next task').map(([k,l])=>l+': '+r[k]).join('\n')}
+function shareText(r){const t=r.type||'visit';return '*Emizen CRM - '+S[t][1]+'*\n'+[...S[t][0],['by','Assigned by'],['history','Follow-up history']].filter(([k])=>r[k]&&r[k]!=='No task assigned').map(([k,l])=>l+': '+r[k]).join('\n')}
 async function shareOne(id){const text=shareText(find(id));
  if(!window.Android&&navigator.share){try{await navigator.share({text});return}catch(e){if(e.name==='AbortError')return}}
  location.href='https://wa.me/?text='+encodeURIComponent(text)}
@@ -160,7 +160,7 @@ function sheet(a,title,when,per,cls,send){const name=who()||(TEAM.length>1?'All 
  send?sheetPdf(h,title,per):out(h)}
 function beat(mo){if(!mo)return;const[y,n]=mo.split('-').map(Number),weeks=[];let w=[];
  for(let i=1,last=new Date(y,n,0).getDate();i<=last;i++){const d=new Date(y,n-1,i),g=d.getDay();if(g<6)w[g]=d;if((g===6||i===last)&&w.length){weeks.push(w);w=[]}}
- const names=d=>db.filter(r=>!r.deleted&&picked(r)).flatMap(r=>{const n=esc(r.company||r.person||r.project),a=[];if(r.type!=='quote'&&r.date===iso(d))a.push(r.type==='plan'?esc(r.task||'Visit')+': '+n:esc(r.method||'Visit')+': '+n);if(!r.done&&r.follow===iso(d))a.push(esc(r.task||'Follow up')+': '+n);return a}).join('<br>');
+ const names=d=>db.filter(r=>!r.deleted&&picked(r)).flatMap(r=>{const n=esc(r.company||r.person||r.project),a=[];if(r.type!=='quote'&&r.date===iso(d))a.push(r.type==='plan'?esc(r.task||'Visit')+': '+(esc(r.next)||n):esc(r.method||'Visit')+': '+n);if(!r.done&&r.follow===iso(d))a.push(esc(r.task||'Follow up')+': '+n);return a}).join('<br>');
  const rows=weeks.map((w,i)=>`<tr><td>Week ${i+1}</td>${[0,1,2,3,4,5].map(g=>`<td>Date: ${w[g]?w[g].getDate()+'<br>'+names(w[g]):''}</td>`).join('')}</tr>`);
  let h='';for(let i=0;i<rows.length;i+=5)h+=`<section><h2 style="text-align:center;margin:4px">EMIZEN - MONTHLY BEAT PLAN</h2><p>Name: ${esc(sel||'All team')} &nbsp; Month: ${new Date(y,n-1).toLocaleString('en-GB',{month:'long'})} &nbsp; Year: ${y}</p>${table('p',[10,15,15,15,15,15,15],['Week','Sunday','Monday','Tuesday','Wednesday','Thursday','Friday'],rows.slice(i,i+5).join(''))}</section>`;
  out(h)}
@@ -168,6 +168,10 @@ function bolpatra(){if(!navigator.onLine)return alert('Bolpatra needs internet')
 function settings(){m.innerHTML=btn('Back','back()')+`<label>Your name<input id="n" value="${esc(cfg.name)}"></label><label>Google script web address<input id="u" value="${esc(cfg.url)}"></label><label>Secret key<input id="k" type="password" value="${esc(cfg.key)}"></label><button class="b save">Save and sync</button>${cfg.admin===true?btn('Manage team','manage()'):''}<label>Import old records<input type="file" id="imp" accept=".json"></label>`;
  $('#imp').onchange=async e=>{try{const a=JSON.parse(await e.target.files[0].text());if(a.some(x=>find(x.id))&&!confirm('Replace records imported earlier? Edits made to them will be overwritten.'))return;a.forEach(x=>{const r=find(x.id),n={...x,updated:Date.now(),dirty:true};if(r)Object.assign(r,n);else db.push(n)});put('visits',db);alert(a.length+' records imported');sync();home()}catch(x){alert('Import failed: '+x.message)}};
  m.querySelector('.save').onclick=()=>{cfg={name:$('#n').value,url:$('#u').value.trim(),key:$('#k').value,people:cfg.people,admin:cfg.admin,owner:cfg.owner,team:cfg.team};team();put('cfg',cfg);sync();home()}}
+function rename(p,names){const n=cap(prompt('Correct spelling for '+p.name,p.name));
+ if(!n||n===cap(p.name))return;if(names.some(x=>cap(x)===n))return alert('That name is already in the list');
+ if(!confirm('Rename '+p.name+' to '+n+'? Their entries move to the new name.'))return;
+ if(p.role==='Owner'){cfg.name=n;put('cfg',cfg)}manage('merge',p.name,n)}
 async function manage(op='list',name='',role=''){
  m.innerHTML=btn('Back','settings()')+'<h3>Team</h3><p>Loading…</p>';
  try{const res=await(await fetch(cfg.url,{method:'POST',body:JSON.stringify({key:cfg.key,rows:[],action:'team',op,name,role})})).json();
@@ -179,12 +183,11 @@ async function manage(op='list',name='',role=''){
   m.innerHTML=btn('Back','settings()')+'<h3>Team</h3>'+(res.made?`<div class="c"><b>New key for ${esc(name)}</b><input id="mk" readonly value="${res.made}"><p>Send it privately now. It is not shown again.</p><button class="b" id="cp">Copy key</button></div>`:'')+
   `<label>Name<input id="pn"></label><label>Role<select id="pr"><option value="none">Name only (no app access)</option><option value="member">Member (own records)</option>${access}</select></label><button class="b" id="ad">Add</button>`+
   ps.map((p,i)=>{const can=p.role!=='Owner'&&(cfg.owner||p.role!=='Admin');let x='';if(can){if(p.role==='Name only')x=b(i,'add','Give access')+b(i,'remove','Remove');else x=(cfg.owner?b(i,'role','Make '+(p.role==='Admin'?'member':'admin')):'')+b(i,'newkey','New key')+b(i,'remove','Remove')}
-   return `<div class="c"><b>${esc(p.name)}</b><br>${p.role}${x?`<div class="a">${x}</div>`:''}</div>`}).join('')+
-  (cfg.owner?`<h3>Merge two spellings</h3><label>Wrong name<select id="mf">${opts(names,'')}</select></label><label>Correct name<select id="mt">${opts(names,'')}</select></label><button class="b" id="mg">Merge</button>`:'');
+   if(cfg.owner)x=b(i,'ren','Rename')+x;
+   return `<div class="c"><b>${esc(p.name)}</b><br>${p.role}${x?`<div class="a">${x}</div>`:''}</div>`}).join('');
   $('#ad').onclick=()=>manage('add',$('#pn').value,$('#pr').value);
-  if(cfg.owner)$('#mg').onclick=()=>{const f=$('#mf').value,t=$('#mt').value;if(confirm('Move everything from '+f+' to '+t+'?'))manage('merge',f,t)};
   if(res.made)$('#cp').onclick=()=>{$('#mk').select();document.execCommand('copy');toast('Copied')};
-  for(const x of m.querySelectorAll('[data-op]'))x.onclick=()=>{const p=ps[x.dataset.i],o=x.dataset.op;if(confirm(x.textContent+': '+p.name+'?'))manage(o,p.name,o==='add'?'member':p.role==='Admin'?'member':'admin')};
+  for(const x of m.querySelectorAll('[data-op]'))x.onclick=()=>{const p=ps[x.dataset.i],o=x.dataset.op;if(o==='ren')return rename(p,names);if(confirm(x.textContent+': '+p.name+'?'))manage(o,p.name,o==='add'?'member':p.role==='Admin'?'member':'admin')};
  }catch(e){m.innerHTML=btn('Back','settings()')+`<p>Could not load the team: ${esc(e.message)}. Check your internet.</p>`}}
 async function sync(){if(busy||!cfg.url||!navigator.onLine)return status();busy=true;
  try{const res=await(await fetch(cfg.url,{method:'POST',body:JSON.stringify({key:cfg.key,rows:db.filter(r=>r.dirty),ownerName:cfg.name,names:cfg.people?[]:(cfg.team||'').split(',')})})).json();
