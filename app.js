@@ -7,7 +7,7 @@ const PUR=['New lead','Follow-up','Send quotation / profile','Collect BOQ / site
 const kind=r=>[r.purpose,r.method||'Visit'].filter(Boolean).join(' · ');
 const V=[['date','Date','date'],LEAD,['purpose','Purpose',PUR],['method','Method',MET],person,phone,job,bt,co,pj,site,off,pr,['discussion','Discussion summary','area'],['samples','Samples / brochure'],['next','Next action'],tk,fu,rm];
 const Q=[LEAD,person,phone,pj,bt,pr,['capacity','Capacity'],['qdate','Quotation date'],['value','Estimated value'],['prob','Probability'],['status','Status',['Working on QTN','Quotation sent','Waiting for result','Need to follow up','Waiting for client response','Won','Lost',"Didn't quote"]],['tender','Expected tender'],tk,fu,rm];
-const P=[['next','Task name'],['task','Task type',TASK],LEAD,['date','Task date','date'],person,phone,co,pj,site,rm];
+const P=[['next','Task name'],['task','Task type',TASK],['lead','Name',TEAM],['date','Task date','date'],person,phone,co,pj,site,rm];
 const S={visit:[V,'Activity'],quote:[Q,'Quotation'],plan:[P,'Task']};
 const get=(k,d)=>JSON.parse(localStorage.getItem(k))??d,put=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
 let db=get('visits',[]).map(r=>(r.task==='No next task'&&(r.task=''),r.building||=r.work,r)),cfg=get('cfg',{name:'Vivek',url:'',key:''}),busy=false,note='';
